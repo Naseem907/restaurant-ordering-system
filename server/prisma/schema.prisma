@@ -1,3 +1,4 @@
+
 generator client {
   provider = "prisma-client"
   output   = "../generated/prisma"
@@ -5,4 +6,81 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  PREPARING
+  READY
+  COMPLETED
+  CANCELLED
+}
+
+enum PaymentMethod {
+  CASH
+  ONLINE
+}
+
+enum ReservationStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+}
+
+model Category {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  foods     Food[]
+  createdAt DateTime @default(now())
+}
+
+model Food {
+  id          String   @id @default(cuid())
+  name        String
+  description String
+  price       Decimal  @db.Decimal(10, 2)
+  image       String?
+  available   Boolean  @default(true)
+
+  categoryId  String
+  category    Category @relation(fields: [categoryId], references: [id])
+
+  orderItems  OrderItem[]
+  createdAt   DateTime @default(now())
+}
+
+model Order {
+  id            String        @id @default(cuid())
+  customerName  String
+  phone         String
+  address       String
+  totalAmount   Decimal       @db.Decimal(10, 2)
+  status        OrderStatus   @default(PENDING)
+  paymentMethod PaymentMethod @default(CASH)
+
+  items         OrderItem[]
+  createdAt     DateTime      @default(now())
+}
+
+model OrderItem {
+  id       String  @id @default(cuid())
+  quantity Int
+  price    Decimal @db.Decimal(10, 2)
+
+  orderId  String
+  foodId   String
+
+  order    Order   @relation(fields: [orderId], references: [id])
+  food     Food    @relation(fields: [foodId], references: [id])
+}
+
+model Reservation {
+  id           String            @id @default(cuid())
+  customerName String
+  phone        String
+  guests       Int
+  date         DateTime
+  status       ReservationStatus @default(PENDING)
+  createdAt    DateTime          @default(now())
 }
