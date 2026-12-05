@@ -1,7 +1,7 @@
 import { prisma } from "./config/db.js";
-
+         
 async function testConnection() {
-    try {
+    try {                                       
         const result = await prisma.$queryRaw`SELECT NOW()`;
 
         console.log("PostgreSQL Connected Successfully!");
