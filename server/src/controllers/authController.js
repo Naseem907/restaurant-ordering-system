@@ -161,3 +161,42 @@ export const loginUser = async (req, res) => {
         });
     }
 };
+
+// ==========================
+// GET ALL CUSTOMERS (ADMIN)
+// ==========================
+
+export const getCustomers = async (req, res) => {
+    try {
+        const customers = await prisma.user.findMany({
+            where: {
+                role: "CUSTOMER"
+            },
+            select: {
+                id: true,
+                name: true,
+                email: true,
+                phone: true,
+                role: true,
+                createdAt: true
+            },
+            orderBy: {
+                createdAt: "desc"
+            }
+        });
+
+        return res.status(200).json({
+            success: true,
+            count: customers.length,
+            customers
+        });
+
+    } catch (error) {
+        console.error("Get customers error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Failed to fetch customers"
+        });
+    }
+};

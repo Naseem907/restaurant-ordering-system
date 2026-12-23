@@ -1,5 +1,5 @@
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Search,
   ShoppingCart,
@@ -9,15 +9,67 @@ import {
 
 import Navbar from "../components/Navbar";
 import FoodCard from "../components/FoodCard";
-import { categories, foods } from "../data/foods";
 import { useCart } from "../context/CartContext";
+import api from "../services/api";
 
 function Menu() {
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [searchTerm, setSearchTerm] = useState("");
 
+  const [foods, setFoods] = useState([]);
+  const [categories, setCategories] = useState(["All"]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
   const { cartCount } = useCart();
 
+  // Fetch foods and categories from PostgreSQL through the API
+  useEffect(() => {
+    const fetchMenu = async () => {
+      try {
+        setLoading(true);
+        setError("");
+
+        const [foodResponse, categoryResponse] = await Promise.all([
+          api.get("/foods"),
+          api.get("/categories"),
+        ]);
+
+        const databaseFoods = foodResponse.data.foods || [];
+        const databaseCategories = categoryResponse.data.categories || [];
+
+        // Convert database records into the format FoodCard expects
+        const formattedFoods = databaseFoods.map((food) => ({
+          ...food,
+          price: Number(food.price),
+          category: food.category?.name || "Other",
+          image:
+            food.image ||
+            "https://placehold.co/600x400?text=FoodieHub",
+        }));
+
+        setFoods(formattedFoods);
+
+        setCategories([
+          "All",
+          ...databaseCategories.map((category) => category.name),
+        ]);
+      } catch (err) {
+        console.error("Menu loading error:", err);
+
+        setError(
+          err.response?.data?.message ||
+            "Unable to load menu. Please try again."
+        );
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchMenu();
+  }, []);
+
+  // Search and category filtering
   const filteredFoods = useMemo(() => {
     return foods.filter((food) => {
       const matchesCategory =
@@ -30,14 +82,13 @@ function Menu() {
 
       return matchesCategory && matchesSearch;
     });
-  }, [selectedCategory, searchTerm]);
+  }, [foods, selectedCategory, searchTerm]);
 
   return (
     <>
       <Navbar />
 
       <main className="menu-page">
-
         {/* MENU HERO */}
         <section className="menu-hero">
           <div className="menu-hero-content">
@@ -90,7 +141,6 @@ function Menu() {
 
         {/* MENU CONTENT */}
         <section className="menu-content">
-
           <div className="menu-section-heading">
             <div>
               <span className="section-eyebrow">
@@ -112,7 +162,6 @@ function Menu() {
 
           {/* FILTER TOOLBAR */}
           <div className="menu-toolbar">
-
             <div className="category-list">
               {categories.map((category) => (
                 <button
@@ -137,9 +186,11 @@ function Menu() {
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
 
-              <SlidersHorizontal size={17} className="search-filter-icon" />
+              <SlidersHorizontal
+                size={17}
+                className="search-filter-icon"
+              />
             </div>
-
           </div>
 
           {/* FOOD RESULTS */}
@@ -158,33 +209,46 @@ function Menu() {
             </div>
           </div>
 
-          <div className="food-grid">
-            {filteredFoods.length > 0 ? (
-              filteredFoods.map((food) => (
-                <FoodCard key={food.id} food={food} />
-              ))
-            ) : (
-              <div className="menu-empty-state">
-                <Search size={38} />
-                <h3>No food found</h3>
-                <p>
-                  Try another search or select a different category.
-                </p>
+          {loading ? (
+            <div className="menu-empty-state">
+              <h3>Loading delicious food...</h3>
+              <p>Please wait while we fetch the menu.</p>
+            </div>
+          ) : error ? (
+            <div className="menu-empty-state">
+              <h3>Unable to load menu</h3>
+              <p>{error}</p>
+              <button onClick={() => window.location.reload()}>
+                Try Again
+              </button>
+            </div>
+          ) : (
+            <div className="food-grid">
+              {filteredFoods.length > 0 ? (
+                filteredFoods.map((food) => (
+                  <FoodCard key={food.id} food={food} />
+                ))
+              ) : (
+                <div className="menu-empty-state">
+                  <Search size={38} />
+                  <h3>No food found</h3>
+                  <p>
+                    Try another search or select a different category.
+                  </p>
 
-                <button
-                  onClick={() => {
-                    setSearchTerm("");
-                    setSelectedCategory("All");
-                  }}
-                >
-                  Clear Filters
-                </button>
-              </div>
-            )}
-          </div>
-
+                  <button
+                    onClick={() => {
+                      setSearchTerm("");
+                      setSelectedCategory("All");
+                    }}
+                  >
+                    Clear Filters
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
         </section>
-
       </main>
     </>
   );
